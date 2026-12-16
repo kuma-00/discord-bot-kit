@@ -13,14 +13,14 @@ import type {
 } from "./types.ts";
 
 /** Object-style arguments supplied by ergonomic chat-input command helpers. */
-export interface CommandExecuteArguments<
+export type CommandExecuteArguments<
     TInteraction extends
         ChatInputCommandInteraction = ChatInputCommandInteraction,
     TServices = undefined,
-> extends ExecutionContext<TServices> {
+> = ExecutionContext<TServices> & {
     readonly client: Client;
     readonly interaction: TInteraction;
-}
+};
 
 /** Definition accepted by {@link defineGlobalCommand}. */
 export type GlobalCommandDefinition<TServices = undefined> = Omit<

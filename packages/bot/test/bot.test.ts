@@ -68,7 +68,7 @@ describe("command registry", () => {
                   client: Client;
                   interaction: ChatInputCommandInteraction;
                   signal: AbortSignal;
-                  services: undefined;
+                  services?: undefined;
               }
             | undefined;
         const command = defineGuildCommand({

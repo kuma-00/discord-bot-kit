@@ -4,7 +4,10 @@ import {
     defineEventContract,
 } from "@kuma-00/bot-kit-contracts";
 import { schema } from "../../../tests/schema.ts";
-import { RealtimeController } from "../src/index.ts";
+import {
+    RealtimeController,
+    type RealtimeControllerOptions,
+} from "../src/index.ts";
 
 const created = defineEventContract({
     type: "Created",
@@ -29,7 +32,14 @@ const deleted = defineEventContract({
 const registry = createEventRegistry([created, deleted] as const);
 
 function assertOptionExclusivityAtCompileTime(): void {
-    new RealtimeController({ url: "/events", contract: created });
+    interface LegacyOptions
+        extends RealtimeControllerOptions<
+            "Created",
+            1,
+            typeof created.payload
+        > {}
+    const readType = (options: LegacyOptions) => options.contract.type;
+    readType({ url: "/events", contract: created });
     // @ts-expect-error Exactly one of contract and contracts is required.
     new RealtimeController({ url: "/events" });
     // @ts-expect-error Exactly one of contract and contracts is required.
