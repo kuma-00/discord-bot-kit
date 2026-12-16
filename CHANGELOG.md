@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.6.0](https://github.com/kuma-00/discord-bot-kit/compare/v1.5.0...v1.6.0) (2026-12-16)
+
+
+### Features
+
+* Inject typed services into bot commands and events, wrap dispatch, and handle unmatched interactions.
+* Standardize HTTP 401 and 403 responses and add authorization hooks for Elysia routes and SSE connections.
+* Target SSE subscribers by scope, send optional heartbeats, and infer event types from registries in frontend and Svelte clients.
+
+### Bug Fixes
+
+* preserve signal-only contexts and single-event option types ([5547361](https://github.com/kuma-00/discord-bot-kit/commit/5547361d485829f3b6ec2dd701e5036ab4458106))
+* use message flags when deferring ephemeral replies ([b47e146](https://github.com/kuma-00/discord-bot-kit/commit/b47e1467cfcb184aca5b6c9fddb8bc8c07b1be64))
+
 ## [1.5.0](https://github.com/kuma-00/discord-bot-kit/compare/v1.4.0...v1.5.0) (2026-09-12)
 
 
