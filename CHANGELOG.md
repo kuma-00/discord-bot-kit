@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.0](https://github.com/kuma-00/discord-bot-kit/compare/v1.5.0...v1.6.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* preserve signal-only contexts and single-event option types ([d2440be](https://github.com/kuma-00/discord-bot-kit/commit/d2440be599bfafdaf84ea825a4501754b080fc24))
+* preserve signal-only contexts and single-event option types ([5547361](https://github.com/kuma-00/discord-bot-kit/commit/5547361d485829f3b6ec2dd701e5036ab4458106))
+* use message flags when deferring ephemeral replies ([b47e146](https://github.com/kuma-00/discord-bot-kit/commit/b47e1467cfcb184aca5b6c9fddb8bc8c07b1be64))
+
 ## [1.5.0](https://github.com/kuma-00/discord-bot-kit/compare/v1.4.0...v1.5.0) (2026-09-12)
 
 
