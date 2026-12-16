@@ -29,21 +29,26 @@ export type RealtimeControllerOptions<
     TVersion extends number,
     TPayloadSchema extends StandardSchemaV1,
     TContracts extends readonly AnyEventContract[] = readonly [],
-> = RealtimeControllerSharedOptions &
-    (
-        | {
-              /** Single event contract. Exactly one of `contract` and `contracts` is required. */
-              readonly contract: EventContract<TType, TVersion, TPayloadSchema>;
-              /** Event registry. Exactly one of `contract` and `contracts` is required. */
-              readonly contracts?: never;
-          }
-        | {
-              /** Event registry. Exactly one of `contract` and `contracts` is required. */
-              readonly contracts: EventRegistry<TContracts>;
-              /** Single event contract. Exactly one of `contract` and `contracts` is required. */
-              readonly contract?: never;
-          }
-    );
+> =
+    | SingleEventOptions<TType, TVersion, TPayloadSchema>
+    | (TContracts extends readonly [] ? never : RegistryOptions<TContracts>);
+
+interface SingleEventOptions<
+    TType extends string,
+    TVersion extends number,
+    TPayloadSchema extends StandardSchemaV1,
+> extends RealtimeControllerSharedOptions {
+    /** The single event contract to subscribe to. */
+    readonly contract: EventContract<TType, TVersion, TPayloadSchema>;
+    readonly contracts?: never;
+}
+
+interface RegistryOptions<TContracts extends readonly AnyEventContract[]>
+    extends RealtimeControllerSharedOptions {
+    /** The registry of event contracts to subscribe to. */
+    readonly contracts: EventRegistry<TContracts>;
+    readonly contract?: never;
+}
 
 interface RealtimeControllerSharedOptions {
     /** SSE endpoint URL. */
@@ -153,12 +158,9 @@ export class RealtimeController<
     private removeReconnectHints: (() => void) | undefined;
 
     constructor(
-        options: RealtimeControllerOptions<
-            TType,
-            TVersion,
-            TPayloadSchema,
-            TContracts
-        >,
+        options:
+            | SingleEventOptions<TType, TVersion, TPayloadSchema>
+            | RegistryOptions<TContracts>,
     ) {
         this.subscription = new SseSubscription({
             ...options,

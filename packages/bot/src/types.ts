@@ -35,11 +35,9 @@ export interface ExecutionPolicy {
 }
 
 /** Cancellation context supplied to command and event handlers. */
-export interface ExecutionContext<TServices = undefined> {
-    /** Consumer-owned object passed unchanged; initialization and disposal stay with the consumer. */
-    readonly services: TServices;
+export type ExecutionContext<TServices = undefined> = {
     readonly signal: AbortSignal;
-}
+} & Pick<ServicesOptions<TServices>, "services">;
 
 /** Chat-input interaction narrowed to a guild context. */
 export type GuildChatInputCommandInteraction = ChatInputCommandInteraction & {

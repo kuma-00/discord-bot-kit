@@ -18,6 +18,7 @@ import {
     createDiscordBot,
     createEventDefinition,
     DiscordBot,
+    type ExecutionContext,
     type GuildChatInputCommandInteraction,
 } from "../src/index.ts";
 import menu from "./fixtures/services/commands/menu.ts";
@@ -42,6 +43,15 @@ const config = {
     outputPath: new URL("./fixtures/services/generated.ts", import.meta.url)
         .pathname,
 };
+
+test("legacy handlers accept a signal-only context", () => {
+    interface LegacyContext extends ExecutionContext {}
+    const context: LegacyContext = { signal: new AbortController().signal };
+    expect(context.services).toBeUndefined();
+    // @ts-expect-error Typed handlers still require their services.
+    const missing: ExecutionContext<Services> = context;
+    void missing;
+});
 
 test("preserves the public CommandExecuteArguments generic order", () => {
     type LegacyArguments =
