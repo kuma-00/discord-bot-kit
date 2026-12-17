@@ -1247,3 +1247,22 @@ describe("registry generator", () => {
         );
     });
 });
+
+test("lists subcommands nested inside a slash builder", () => {
+    const builder = new SlashCommandBuilder()
+        .setName("music")
+        .setDescription("music");
+    builder.addSubcommand((c) => c.setName("play").setDescription("Play"));
+    builder.addSubcommandGroup((g) =>
+        g
+            .setName("queue")
+            .setDescription("Queue")
+            .addSubcommand((c) => c.setName("list").setDescription("List")),
+    );
+    const registry = createBotRegistry([
+        { kind: "chat-input", id: "music", builder },
+    ]);
+    const value = createHelpEmbeds(registry)[0]?.toJSON().fields?.[0]?.value;
+    expect(value).toContain("/music play");
+    expect(value).toContain("/music queue list");
+});

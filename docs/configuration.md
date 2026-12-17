@@ -141,3 +141,26 @@ try {
 ## 既存コードからの移行
 
 明示的なYAML文字列や単発のfile pathを渡す用途では`loadConfig`をそのまま利用できます。自動探索やテンプレート生成が必要なentrypointだけを`defineConfig`と`loadDefinedConfig`へ移行してください。sourceの優先順位は両APIで同じです。
+
+## 秘密ファイルと動的な環境変数
+
+`{ env: "TOKEN", path: "token", secretFile: true }` は `TOKEN` または
+`TOKEN_FILE` に指定したファイルを読みます。同時指定はエラーです。どちらも
+secret として扱い、parse 前にファイル末尾の改行を1つ除きます。
+`readSecretFile(path, options)` と `secretFile: options` の既定は通常ファイル、
+0600、最終要素の symlink 拒否、最大 65536 bytes です。親ディレクトリは信頼できる
+場所にしてください。POSIX のファイル記述子に対して検査します。
+`requireMode0600`、`rejectSymlink`、`maxBytes` を個別指定できます。
+
+`dynamicBindings: env => [...]` で起動時に binding を生成できます。静的 binding の後に適用します。
+環境変数名から path を生成する場合は許可した名前だけを使用してください。
+
+検証 CLI は利用側の check-config.ts に次のように記述し、
+`bun check-config.ts [設定ファイル]` で実行します。テンプレート作成や移行結果の書き戻しは行わず、
+検証失敗時は 1、引数過多は 2 を返します。
+
+```ts
+import { runConfigCheck } from "@kuma-00/bot-kit-config";
+import { definition } from "./config.ts";
+process.exitCode = await runConfigCheck(definition);
+```

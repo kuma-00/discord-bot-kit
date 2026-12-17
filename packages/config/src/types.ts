@@ -96,6 +96,8 @@ export type ConfigErrorDiagnostic =
 
 /** Maps an environment variable to a dotted configuration path. */
 export interface EnvironmentBinding {
+    /** Opt into ENV_FILE as an alternative to ENV. Both sources are secret. */
+    readonly secretFile?: true | import("./secret-file.ts").SecretFileOptions;
     readonly env: string;
     readonly path: string;
     readonly parse?: (value: string) => unknown;
@@ -134,6 +136,11 @@ export type ConfigDiagnosticHandler = (
 
 /** Options for loading and validating application configuration. */
 export interface LoadConfigOptions<T> {
+    /** Validate migrations without writing back to disk. */
+    readonly readOnly?: boolean;
+    readonly dynamicBindings?: (
+        environment: Readonly<Record<string, string | undefined>>,
+    ) => readonly EnvironmentBinding[];
     readonly schema: ConfigSchema<T>;
     readonly defaults?: unknown;
     readonly file?: string;
@@ -165,6 +172,9 @@ export interface DefinedConfigFile<T> {
 
 /** Reusable, typed configuration definition. */
 export interface ConfigDefinition<TSchema extends ConfigSchema<unknown>> {
+    readonly dynamicBindings?: (
+        environment: Readonly<Record<string, string | undefined>>,
+    ) => readonly EnvironmentBinding[];
     readonly schema: TSchema;
     readonly defaults?: DeepPartial<SchemaOutput<TSchema>>;
     readonly file?: DefinedConfigFile<SchemaOutput<TSchema>>;

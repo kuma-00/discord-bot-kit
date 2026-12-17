@@ -33,10 +33,22 @@ export type AccessCheck = (context: {
     readonly params: Readonly<Record<string, string>>;
 }) => AccessFailure | undefined | Promise<AccessFailure | undefined>;
 
-/** Options for creating an Elysia adapter application. */
-export interface CreateElysiaAppOptions {
+/** Per-request identity or a standard denial. */
+export type AuthenticationResult<T> = { readonly auth: T } | AccessFailure;
+type Authenticate<T> = (
+    context: Parameters<AccessCheck>[0],
+) => AuthenticationResult<T> | Promise<AuthenticationResult<T>>;
+type AuthRoute<T> = {
+    readonly contract: AnyRouteDefinition["contract"];
+    handler(
+        context: Parameters<AnyRouteDefinition["handler"]>[0] & {
+            readonly auth: T;
+        },
+    ): ReturnType<AnyRouteDefinition["handler"]>;
+};
+interface AppOptions<T> {
     readonly service: string;
-    readonly routes?: ReadonlyArray<AnyRouteDefinition>;
+    readonly routes?: ReadonlyArray<AuthRoute<T>>;
     readonly apiKey?: ApiKeyAuthOptions;
     readonly healthPath?: string;
     /** Runs after API-key authentication, before HTTP execution or SSE subscription. */
@@ -44,16 +56,81 @@ export interface CreateElysiaAppOptions {
     readonly sse?: { readonly path: string } & (
         | { readonly broker: SseEventBroker; readonly responseFactory?: never }
         | {
-              readonly responseFactory: SseResponseFactory;
+              readonly responseFactory: (
+                  context: Parameters<SseResponseFactory>[0] & {
+                      readonly auth: T;
+                  },
+              ) => ReturnType<SseResponseFactory>;
               readonly broker?: never;
           }
     );
     readonly logger?: BackendLogger;
 }
 
+/** Options for the original unauthenticated or access-check adapter. */
+export interface CreateElysiaAppOptions
+    extends Omit<AppOptions<undefined>, "routes" | "sse"> {
+    readonly routes?: readonly AnyRouteDefinition[];
+    readonly sse?: { readonly path: string } & (
+        | { readonly broker: SseEventBroker; readonly responseFactory?: never }
+        | {
+              readonly responseFactory: SseResponseFactory;
+              readonly broker?: never;
+          }
+    );
+}
+/** Require authentication for all configured HTTP and SSE endpoints except health. */
+export interface AuthenticatedAppOptions<T> extends AppOptions<T> {
+    readonly authenticate: Authenticate<T>;
+}
+/** Create an app with request-local typed identity. */
+export function createAuthenticatedElysiaApp<T>(
+    options: AuthenticatedAppOptions<T>,
+): Elysia {
+    return buildApp(options, options.authenticate);
+}
 /** Creates an Elysia application backed by framework-neutral route definitions. */
 export function createElysiaApp(options: CreateElysiaAppOptions): Elysia {
+    const { routes, sse, ...rest } = options;
+    return buildApp<undefined>(
+        {
+            ...rest,
+            ...(sse === undefined
+                ? {}
+                : {
+                      sse: sse.responseFactory
+                          ? {
+                                path: sse.path,
+                                responseFactory: ({ request, params }) =>
+                                    sse.responseFactory({ request, params }),
+                            }
+                          : sse,
+                  }),
+            routes: (routes ?? []).map(({ contract, handler }) => ({
+                contract,
+                handler: ({ request, input, params }) =>
+                    handler({ request, input, params }),
+            })),
+        },
+        () => ({ auth: undefined }),
+    );
+}
+function buildApp<T>(
+    options: AppOptions<T>,
+    authenticate: Authenticate<T>,
+): Elysia {
     const app = new Elysia();
+    async function check(
+        request: Request,
+        params: Readonly<Record<string, string>>,
+    ): Promise<AuthenticationResult<T>> {
+        if (options.apiKey) {
+            const failure = authenticateApiKey(request, options.apiKey);
+            if (failure) return failure;
+        }
+        const denied = await options.authorize?.({ request, params });
+        return denied ?? authenticate({ request, params });
+    }
     app.get(options.healthPath ?? "/healthz", () =>
         healthResponse(options.service),
     );
@@ -63,21 +140,21 @@ export function createElysiaApp(options: CreateElysiaAppOptions): Elysia {
             definition.contract.method,
             definition.contract.path,
             async ({ request, body, query, params }) => {
-                if (options.apiKey) {
-                    const failure = authenticateApiKey(request, options.apiKey);
-                    if (failure) return accessFailureResponse(failure);
-                }
+                let identity: AuthenticationResult<T>;
                 try {
-                    const denied = await options.authorize?.({
-                        request,
-                        params,
-                    });
-                    if (denied) return accessFailureResponse(denied);
+                    identity = await check(request, params);
+                    if (!("auth" in identity))
+                        return accessFailureResponse(identity);
                 } catch (error) {
                     return mapBackendError(error, options.logger);
                 }
+                const { auth } = identity;
                 return executeRoute(
-                    definition,
+                    {
+                        contract: definition.contract,
+                        handler: (context) =>
+                            definition.handler({ ...context, auth }),
+                    },
                     request,
                     definition.contract.requestBody?.encoding ===
                         "multipart/form-data"
@@ -96,15 +173,13 @@ export function createElysiaApp(options: CreateElysiaAppOptions): Elysia {
     if (options.sse) {
         const sse = options.sse;
         app.get(sse.path, async ({ request, params }) => {
-            if (options.apiKey) {
-                const failure = authenticateApiKey(request, options.apiKey);
-                if (failure) return accessFailureResponse(failure);
-            }
             try {
-                const denied = await options.authorize?.({ request, params });
-                if (denied) return accessFailureResponse(denied);
+                const identity = await check(request, params);
+                if (!("auth" in identity))
+                    return accessFailureResponse(identity);
                 if (sse.responseFactory) {
                     const result = await sse.responseFactory({
+                        auth: identity.auth,
                         request,
                         params,
                     });

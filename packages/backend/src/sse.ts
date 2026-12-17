@@ -8,6 +8,8 @@ export interface BrokerEvent {
 
 /** Configuration for heartbeat and response headers. */
 export interface SseBrokerOptions {
+    /** Per-stream byte limit including heartbeats. Omit for legacy unbounded queues. */
+    readonly maxBufferedBytes?: number;
     /** Interval in milliseconds from 1 through 2,147,483,647; omitted to disable heartbeats. */
     readonly heartbeatIntervalMs?: number;
     /** Additional response headers. The broker always sets the SSE content type. */
@@ -61,7 +63,7 @@ function responseHeaders(customHeaders?: HeadersInit): Headers {
 /**
  * In-memory SSE fan-out for one backend process. Global publishes reach every
  * active connection; scoped publishes reach only connections opened for the
- * exact scope key. This broker does not buffer or replay events.
+ * exact scope key. Stream queues optionally have a byte limit. Events are never replayed.
  *
  * @example
  * ```ts
@@ -74,6 +76,7 @@ export class SseEventBroker {
     private readonly subscribers = new Set<Subscriber>();
     private readonly scopedSubscribers = new Map<string, Set<Subscriber>>();
     private readonly heartbeatIntervalMs: number | undefined;
+    private readonly maxBufferedBytes: number | undefined;
     private readonly headers: HeadersInit | undefined;
 
     /** Creates a broker with optional heartbeat and response-header settings. */
@@ -89,6 +92,13 @@ export class SseEventBroker {
             );
         }
         this.heartbeatIntervalMs = options.heartbeatIntervalMs;
+        if (
+            options.maxBufferedBytes !== undefined &&
+            (!Number.isSafeInteger(options.maxBufferedBytes) ||
+                options.maxBufferedBytes < 1)
+        )
+            throw new RangeError("Invalid maxBufferedBytes");
+        this.maxBufferedBytes = options.maxBufferedBytes;
         this.headers = options.headers;
     }
 
@@ -130,10 +140,33 @@ export class SseEventBroker {
         return this.createResponse(scope, signal);
     }
 
+    /** Revoke all subscribers in an exact session scope and discard pending bytes. */
+    disconnectScope(scope: string): void {
+        validateScope(scope);
+        for (const subscriber of [
+            ...(this.scopedSubscribers.get(scope) ?? []),
+        ]) {
+            subscriber.controller?.error(new Error("SSE scope revoked"));
+            subscriber.cleanup();
+        }
+    }
+    private enqueue(subscriber: Subscriber, chunk: Uint8Array): void {
+        const controller = subscriber.controller;
+        if (!controller) return;
+        if (
+            this.maxBufferedBytes !== undefined &&
+            (controller.desiredSize ?? 0) < chunk.byteLength
+        ) {
+            controller.error(new Error("SSE buffer limit exceeded"));
+            subscriber.cleanup();
+            return;
+        }
+        controller.enqueue(chunk);
+    }
     private deliver(subscribers: Set<Subscriber>, chunk: Uint8Array): void {
         for (const subscriber of [...subscribers]) {
             try {
-                subscriber.controller?.enqueue(chunk);
+                this.enqueue(subscriber, chunk);
             } catch {
                 subscriber.cleanup();
             }
@@ -186,38 +219,46 @@ export class SseEventBroker {
             }
         };
 
-        const stream = new ReadableStream<Uint8Array>({
-            start: (controller) => {
-                subscriber.controller = controller;
-                if (signal?.aborted) {
-                    subscriber.cleanup();
-                    return;
-                }
-                registered = true;
-                this.subscribers.add(subscriber);
-                if (scope !== undefined) {
-                    let scoped = this.scopedSubscribers.get(scope);
-                    if (!scoped) {
-                        scoped = new Set();
-                        this.scopedSubscribers.set(scope, scoped);
+        const stream = new ReadableStream<Uint8Array>(
+            {
+                start: (controller) => {
+                    subscriber.controller = controller;
+                    if (signal?.aborted) {
+                        subscriber.cleanup();
+                        return;
                     }
-                    scoped.add(subscriber);
-                }
-                signal?.addEventListener("abort", abortListener, {
-                    once: true,
-                });
-                if (this.heartbeatIntervalMs !== undefined) {
-                    interval = setInterval(() => {
-                        try {
-                            controller.enqueue(HEARTBEAT);
-                        } catch {
-                            subscriber.cleanup();
+                    registered = true;
+                    this.subscribers.add(subscriber);
+                    if (scope !== undefined) {
+                        let scoped = this.scopedSubscribers.get(scope);
+                        if (!scoped) {
+                            scoped = new Set();
+                            this.scopedSubscribers.set(scope, scoped);
                         }
-                    }, this.heartbeatIntervalMs);
-                }
+                        scoped.add(subscriber);
+                    }
+                    signal?.addEventListener("abort", abortListener, {
+                        once: true,
+                    });
+                    if (this.heartbeatIntervalMs !== undefined) {
+                        interval = setInterval(() => {
+                            try {
+                                this.enqueue(subscriber, HEARTBEAT);
+                            } catch {
+                                subscriber.cleanup();
+                            }
+                        }, this.heartbeatIntervalMs);
+                    }
+                },
+                cancel: () => subscriber.cleanup(),
             },
-            cancel: () => subscriber.cleanup(),
-        });
+            this.maxBufferedBytes === undefined
+                ? undefined
+                : {
+                      highWaterMark: this.maxBufferedBytes,
+                      size: (chunk) => chunk?.byteLength ?? 0,
+                  },
+        );
         return new Response(stream, { headers });
     }
 }

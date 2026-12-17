@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { resolveBindings } from "./bindings.ts";
 import { createConfigFile } from "./config-file.ts";
 import { emitDiagnostic } from "./diagnostics.ts";
 import { ConfigError } from "./errors.ts";
@@ -30,7 +31,11 @@ export async function loadDefinedConfig<
     const file = resolve(configuredPath);
     const shouldCreate = definition.file?.create ?? true;
     const onDiagnostic = options.onDiagnostic ?? definition.onDiagnostic;
-    const bindingPaths = (definition.bindings ?? []).map((binding) => ({
+    const bindings = resolveBindings(
+        definition,
+        options.environment ?? process.env,
+    );
+    const bindingPaths = bindings.map((binding) => ({
         binding,
         path: dottedPathKeys(binding.path),
     }));
@@ -44,7 +49,7 @@ export async function loadDefinedConfig<
         await createConfigFile(
             file,
             definition.file?.template ?? {},
-            definition.bindings ?? [],
+            bindings,
             onDiagnostic,
             definition.version,
         );
@@ -60,9 +65,7 @@ export async function loadDefinedConfig<
             ...(options.environment === undefined
                 ? {}
                 : { environment: options.environment }),
-            ...(definition.bindings === undefined
-                ? {}
-                : { bindings: definition.bindings }),
+            bindings,
             ...(options.override === undefined
                 ? {}
                 : { override: options.override }),
@@ -79,7 +82,7 @@ export async function loadDefinedConfig<
         });
     } catch (error) {
         if (error instanceof ConfigError && error.source === "validation") {
-            for (const binding of definition.bindings ?? []) {
+            for (const binding of bindings) {
                 if (!binding.secret) continue;
                 const bindingPath = dottedPathKeys(binding.path);
                 const matchesIssue = error.issues.some((issue) => {

@@ -32,6 +32,10 @@ export interface HttpRequestInput {
 export interface HttpClientOptions {
     readonly baseUrl: string;
     readonly fetch?: FetchLike;
+    /** Normalize legacy JSON before contract validation. */
+    readonly normalizeResponse?: (payload: unknown, status: number) => unknown;
+    /** Called on HTTP 401, including non-JSON responses. */
+    readonly onUnauthorized?: () => void | Promise<void>;
     readonly headers?:
         | Readonly<Record<string, string>>
         | (() => Readonly<Record<string, string>>);
@@ -109,7 +113,8 @@ export class HttpClient {
     private readonly fetchImplementation: FetchLike;
 
     constructor(private readonly options: HttpClientOptions) {
-        this.fetchImplementation = options.fetch ?? globalThis.fetch;
+        this.fetchImplementation =
+            options.fetch ?? globalThis.fetch.bind(globalThis);
     }
 
     /** Executes a contract request and validates success and error payloads. */
@@ -193,7 +198,8 @@ export class HttpClient {
                     this.options.apiKey,
                 );
             }
-            const response = await this.fetchImplementation(
+            const fetchRequest = this.fetchImplementation;
+            const response = await fetchRequest(
                 new URL(
                     buildPath(contract.path, serialized),
                     this.options.baseUrl,
@@ -205,10 +211,18 @@ export class HttpClient {
                     ...(requestBody === undefined ? {} : { body: requestBody }),
                 },
             );
+            if (response.status === 401 && this.options.onUnauthorized) {
+                void Promise.resolve()
+                    .then(this.options.onUnauthorized)
+                    .catch(() => {});
+            }
             let payload: unknown;
             let jsonCause: unknown;
             try {
-                payload = await response.json();
+                const json: unknown = await response.json();
+                payload = this.options.normalizeResponse
+                    ? this.options.normalizeResponse(json, response.status)
+                    : json;
             } catch (cause) {
                 jsonCause = cause;
             }
