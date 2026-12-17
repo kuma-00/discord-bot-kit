@@ -168,3 +168,24 @@ registryから`lastEvent`の判別unionを推論します。Svelteの`createReal
 controller固有retry/cache更新を追加しません。最終store unsubscribeで停止します。
 
 [最小consumer利用例](minimum-integration.md)を参照してください。
+
+## 購読上限と認証
+
+`new SseEventBroker({ maxBufferedBytes: 65536 })` は各ストリームの未読キューを
+バイト数で制限します。heartbeat を含め上限を超える書き込みは接続をエラー終了します。
+上限を省略すると従来どおり無制限です。セッションごとに異なる scope で
+`responseFor(sessionId, request.signal)` を開き、失効時に
+`disconnectScope(sessionId)` を呼ぶと該当する全購読と未読データを破棄します。
+再接続時は利用側で失効を再確認してください。複数セッションで scope を共有する場合は
+`AbortSignal.any([request.signal, sessionSignal])` を接続ごとに渡せます。
+
+`createAuthenticatedElysiaApp<Session>` の `authenticate({ request, params })` は
+`{ auth: session }` または `createAccessFailure("unauthorized")` 等を返します。
+API key、authorize、authenticate の順に判定し、HTTP handler と SSE responseFactory
+の引数に auth を渡します。health は従来どおり公開されます。
+
+HttpClient の `normalizeResponse(json, status)` で従来形式の JSON を Kit の
+成功・失敗 envelope に変換できます。変換後も契約検証を行います。
+`onUnauthorized()` は JSON 以外を含む HTTP 401 ごとに通知します。403 は対象外です。
+SSE は既存の onConnectionFailure の status を参照します。
+ブラウザ確認は `bun scripts/check-chromium.ts /path/to/chrome-headless-shell` で実行します。

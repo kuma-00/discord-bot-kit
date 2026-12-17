@@ -187,3 +187,22 @@ describe("SseEventBroker", () => {
         }
     });
 });
+
+test("disconnects stalled readers and revokes only the selected scope", async () => {
+    const broker = new SseEventBroker({ maxBufferedBytes: 48 });
+    const stalled = broker.responseFor("old");
+    const active = broker.responseFor("live");
+    for (let n = 0; n < 2; n++) {
+        broker.publish(event);
+        expect(await readText(active)).toContain("evt-1");
+    }
+    expect(broker.subscriberCount).toBe(1);
+    await expect(stalled.text()).rejects.toThrow();
+    broker.publish(event);
+    broker.disconnectScope("old");
+    expect(broker.subscriberCount).toBe(1);
+    broker.disconnectScope("live");
+    await expect(active.text()).rejects.toThrow();
+    expect(broker.scopeCount).toBe(0);
+    expect(() => new SseEventBroker({ maxBufferedBytes: 0 })).toThrow();
+});

@@ -6,7 +6,7 @@ import {
 } from "@kuma-00/bot-kit-contracts";
 import { objectSchema } from "../../../tests/schema.ts";
 import { HttpClient } from "../../transport/src/index.ts";
-import { createElysiaApp } from "../src/index.ts";
+import { createAuthenticatedElysiaApp, createElysiaApp } from "../src/index.ts";
 
 describe("Elysia adapter", () => {
     test("handles multipart routes end-to-end through HttpClient and disables Elysia parsing", async () => {
@@ -286,5 +286,47 @@ test("contains authorization and SSE factory exceptions in the safe backend boun
                 details: { kind: "invalid-response", status: 500 },
             },
         });
+    }
+});
+
+test("keeps auth local to HTTP and SSE requests", async () => {
+    const app = createAuthenticatedElysiaApp<{ id: string }>({
+        service: "auth",
+        authenticate: ({ request }) => {
+            const id = request.headers.get("user");
+            return id ? { auth: { id } } : createAccessFailure("unauthorized");
+        },
+        routes: [
+            {
+                contract: defineHttpContract({
+                    id: "me",
+                    method: "GET",
+                    path: "/me",
+                    input: objectSchema,
+                    output: objectSchema,
+                    error: objectSchema,
+                }),
+                handler: async ({ auth }) => ({
+                    ok: true,
+                    data: { id: auth.id },
+                }),
+            },
+        ],
+        sse: {
+            path: "/events",
+            responseFactory: ({ auth }) => new Response(auth.id),
+        },
+    });
+    for (const path of ["/me", "/events"]) {
+        const url = `https://example.test${path}`;
+        expect((await app.handle(new Request(url))).status).toBe(401);
+        await Promise.all(
+            ["alice", "bob"].map(async (user) => {
+                const response = await app.handle(
+                    new Request(url, { headers: { user } }),
+                );
+                expect(await response.text()).toContain(user);
+            }),
+        );
     }
 });
