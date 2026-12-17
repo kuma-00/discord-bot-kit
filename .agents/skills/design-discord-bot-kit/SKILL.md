@@ -1,6 +1,6 @@
 ---
 name: design-discord-bot-kit
-description: Design, implement, and review reusable Discord bot infrastructure in the discord-bot-kit repository. Use for package additions, public API changes, configuration loading, HTTP or SSE contracts, Discord client lifecycle and registries, backend or frontend core changes, Elysia or Svelte adapters, JSR publishing changes, and dependency-boundary reviews.
+description: Design, implement, and review reusable Discord bot infrastructure in the discord-bot-kit repository. Use for package additions, public API changes, configuration loading, HTTP or SSE contracts, Discord client lifecycle and registries, backend or frontend core changes, Elysia or Svelte adapters, JSR publishing changes, dependency-boundary reviews, and changes to AEL contracts, verifiers, or .ael/ael.lock.
 ---
 
 # Design Discord Bot Kit
@@ -8,35 +8,67 @@ description: Design, implement, and review reusable Discord bot infrastructure i
 Keep the reusable Bun library independent from bot-specific domains. Treat the
 repository documentation as the architecture source of truth.
 
-## Workflow
+## Before editing
 
-1. Read the relevant documents before changing code:
-   - Architecture or package ownership: `docs/architecture.md`
-   - Dependency changes: `docs/package-boundaries.md`
-   - Configuration: `docs/configuration.md`
-   - HTTP, errors, or SSE: `docs/communication.md`
-   - Discord client, commands, or events: `docs/bot-foundation.md`
-   - Foundational tradeoffs: `docs/decisions/0001-initial-architecture.md`
-2. Classify the requested behavior as reusable infrastructure, a framework
-   adapter, or a bot-specific domain.
-3. Keep bot-specific domains outside this repository. Do not modify
-   `nicobot-v6`, `gbot-v8Engine`, or `botbase` unless migration is explicitly
-   requested.
-4. Put framework-neutral behavior in a core package. Put Elysia, Svelte, or
-   another framework integration in an adapter package.
-5. Define network boundaries with Standard Schema-compatible runtime schemas.
-   Validate both input and output.
-6. Preserve the dependency directions in `docs/package-boundaries.md`. When a
-   direction must change, update the boundary test and ADR in the same task.
-7. Add focused Bun tests for success, invalid input, external failure,
-   cancellation, and lifecycle cleanup as applicable.
-8. Run:
+1. Read the relevant design documents in `docs/`. Start with
+   `architecture.md`, `package-boundaries.md`, and the applicable ADR.
+   Consult `public-api.md` for exports, `configuration.md` for settings,
+   `communication.md` for HTTP and SSE, `bot-foundation.md` for Discord,
+   and `minimum-integration.md` for consumer examples.
+2. From the repository root, use `ael map` to choose an owner for new files.
+   Run `ael contract <path>` before editing each existing package source or
+   script. Identify prohibited imports, decisions, locked signatures and
+   regression tests. For example, `ael contract packages/transport/src/http.ts`
+   identifies the fetch receiver and response validation tests.
+3. If the contract and docs disagree, compare the actual imports with
+   `ael reconcile`, the boundary tests and the relevant ADR. Consult
+   `ael history component.transport` for the transport example. Explain the
+   discrepancy before revising a rule. If the CLI is missing, see the README
+   for the version used in CI and report any checks left unverified.
+
+## Implementation and AEL maintenance
+
+- Keep reusable behavior framework-neutral and place framework integrations
+  in adapters. Leave bot-specific domains in consumers. Do not modify
+  `nicobot-v6`, `gbot-v8Engine`, or `botbase` without a migration request.
+- Preserve Standard Schema validation of network inputs and outputs, including
+  normalized legacy responses. Cover success, invalid input, external failure,
+  cancellation and cleanup as applicable.
+- For implementation-only changes, preserve existing contracts and bindings.
+  Resolve accidental dependency violations in the implementation.
+- For a new package, add its Component, ownership glob and `_deps` entry in
+  `.ael/system.k`. For a changed dependency direction, update the dependency
+  table, `tests/package-boundaries.test.ts`, the ADR and `_deps` together.
+  Check ownership and imports with `ael reconcile`. Review type-only imports
+  and package manifests separately.
+- For a critical behavior change, review the corresponding operation in
+  `.ael/operations.k`. Use `ael scan --anchors --path <file>` on both the
+  implementation and its focused regression tests. Bind the exact symbols
+  with `code` and `verified_by`. Keep the statement specific to what the
+  tests demonstrate.
+- Before running `ael lock`, review why a signature, verifier or binding
+  changed. Inspect every reported delta, including unrelated changes.
+  Review `ael diff --base HEAD`, `git diff HEAD -- .ael` and any new files.
+  Keep `.ael/ael.lock` with the spec and leave `.ael/.gen/` untracked.
+  Never edit hashes by hand or refresh the lock just to clear a failure.
+
+## Verification
+
+Run the Bun suite separately. AEL checks the bindings without executing tests.
 
 ```sh
 bun run biome:write
 bun run check
 bun run test
+bun run check:ael
 ```
+
+When an intentional spec change triggers `model/readonly-spec`, review the
+diff before using `bun run check:ael --yes`. In PR review, call out removed
+or weakened checks even when CI passes. For browser fetch changes, also run
+`bun scripts/check-chromium.ts <path-to-chrome-headless-shell>`.
+
+## Release checks
 
 Run `bun run jsr:dry-run` when exported symbols, dependencies, manifests, or
 release metadata change.
@@ -54,18 +86,9 @@ do not fall back to directory or package-name order.
 
 ## Package Placement
 
-Use the existing responsibilities:
-
-- `config`: source merging and configuration validation
-- `contracts`: framework-neutral runtime contracts and envelopes
-- `registry`: Bun-time static module discovery and readonly registry generation
-- `transport`: Fetch and SSE client behavior
-- `bot`: Discord.js lifecycle, command/event composition, and dispatch
-- `voice`: Discord voice transport lifecycle and bounded reconnect behavior
-- `backend`: Request/Response routes, auth, errors, and SSE broker
-- `elysia`: Elysia adapter only
-- `frontend`: UI-neutral client and observable state
-- `svelte`: Svelte store adapter only
+Use the package table in `docs/package-boundaries.md` and the ownership
+map in `.ael/system.k`. The rationale for separating core and adapter packages
+is in `docs/decisions/0001-initial-architecture.md`.
 
 Create a new package only when the responsibility would otherwise force an
 unrelated dependency or framework into an existing package.
@@ -88,6 +111,17 @@ unrelated dependency or framework into an existing package.
 - Prefer responsibility files with a barrel-only `index.ts`. Split types,
   errors, adapters, async utilities, discovery, generation, and lifecycle
   logic once an entrypoint starts owning multiple concerns.
+
+## Runtime contracts
+
+- Redact direct and file-based secrets, reject simultaneous values, and keep
+  configuration checks free of file writes.
+- Bind default HTTP fetch to the global receiver and call injected fetch
+  standalone. Validate normalized JSON against the contract.
+- Keep authentication local to each Elysia request. Test SSE queue overflow
+  and revocation with other subscribers still connected.
+- Require an explicit scope for command replacement. Check button ownership
+  before changing state and accept each confirmation only once.
 
 ## JSR Documentation
 

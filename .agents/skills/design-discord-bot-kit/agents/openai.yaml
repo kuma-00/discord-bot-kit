@@ -1,4 +1,4 @@
 interface:
   display_name: "Design Discord Bot Kit"
-  short_description: "Design and review reusable Discord bot infrastructure"
-  default_prompt: "Use $design-discord-bot-kit to design a package or review an architecture change."
+  short_description: "Review Discord Bot Kit architecture and AEL contracts"
+  default_prompt: "Use $design-discord-bot-kit to review a Discord Bot Kit change against its design docs, AEL contracts, and regression tests."
