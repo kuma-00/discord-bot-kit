@@ -103,3 +103,18 @@ wrapper、hook、error boundaryを含むdispatch全体をstop時に追跡し、c
 
 [最小consumer利用例](minimum-integration.md)と
 [型付きstatic fixture](../packages/bot/test/fixtures/services/generated.ts)を参照してください。
+
+## 登録とボタン操作
+
+`createHelpEmbeds` は SlashCommandBuilder に直接追加されたサブコマンドも
+グループを含むパスで展開します。
+`replaceApplicationCommands(rest, {scope:"guild", applicationId, guildId}, registry.applicationCommands)`
+は指定 Guild の登録を全置換します。全体への登録は `{scope:"global", applicationId}` を指定します。
+空配列でその範囲の登録を全削除します。起動時の自動実行はありません。
+
+`new OwnerButtons(userId, pageCount, timeoutMs)` をメッセージごとに作り、
+`components: [controls.row()]` で送信します。既定は1ページ、60秒です。
+対象メッセージの collector で `controls.handle(interaction)` を呼び、
+previous / next は `controls.page`（0始まり）で再描画し、confirm / cancel は一度だけ処理します。
+denied / expired は本人以外・期限切れへの応答を行い、ignored は対象外です。
+応答、タイムアウト時のボタン無効化と collector の解放は利用側が担当します。

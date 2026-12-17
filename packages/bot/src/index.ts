@@ -1,3 +1,4 @@
+export { type OwnerAction, OwnerButtons } from "./buttons.ts";
 export type {
     CommandExecuteArguments,
     GlobalCommandDefinition,
@@ -34,6 +35,10 @@ export {
 } from "./generator.ts";
 export { createHelpEmbeds, type HelpEmbedOptions } from "./help.ts";
 export { createDiscordBot, DiscordBot } from "./lifecycle.ts";
+export {
+    type RegistrationTarget,
+    replaceApplicationCommands,
+} from "./registration.ts";
 export {
     type BotRegistry,
     type BotRegistryClient,

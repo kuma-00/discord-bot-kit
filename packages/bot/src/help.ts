@@ -1,4 +1,5 @@
 import {
+    ApplicationCommandOptionType,
     EmbedBuilder,
     type EmbedFooterOptions,
     SlashCommandSubcommandBuilder,
@@ -84,6 +85,32 @@ function fieldName(
     )}${suffix}`;
 }
 
+function helpEntries(command: HelpCommand): string[] {
+    const path = displayPath(command);
+    if (command.kind === "chat-input") {
+        const entries: string[] = [];
+        for (const option of command.builder.toJSON().options ?? []) {
+            if (option.type === ApplicationCommandOptionType.Subcommand) {
+                entries.push(
+                    `\`${path} ${option.name}\` : ${option.description}`,
+                );
+            } else if (
+                option.type === ApplicationCommandOptionType.SubcommandGroup
+            ) {
+                for (const item of option.options ?? []) {
+                    entries.push(
+                        `\`${path} ${option.name} ${item.name}\` : ${item.description}`,
+                    );
+                }
+            }
+        }
+        if (entries.length) return entries;
+    }
+    return [
+        `\`${path}\` : ${command.metadata?.description ?? builderDescription(command)}`,
+    ];
+}
+
 function createCategoryFields(
     category: string,
     commands: readonly HelpCommand[],
@@ -92,13 +119,9 @@ function createCategoryFields(
     let current: string[] = [];
     let currentLength = 0;
 
-    for (const command of commands) {
-        const description =
-            command.metadata?.description ?? builderDescription(command);
-        const line = truncate(
-            `\`${displayPath(command)}\` : ${description}`,
-            EMBED_FIELD_VALUE_LIMIT,
-        );
+    const entries = commands.flatMap(helpEntries);
+    for (const entry of entries) {
+        const line = truncate(entry, EMBED_FIELD_VALUE_LIMIT);
         const separatorLength = current.length > 0 ? 1 : 0;
         if (
             current.length > 0 &&
@@ -116,7 +139,7 @@ function createCategoryFields(
     if (current.length > 0) chunks.push(current);
 
     return chunks.map((lines, index) => ({
-        name: fieldName(category, commands.length, index + 1, chunks.length),
+        name: fieldName(category, entries.length, index + 1, chunks.length),
         value: lines.join("\n"),
     }));
 }
