@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.0](https://github.com/kuma-00/discord-bot-kit/compare/v1.6.0...v1.7.0) (2026-12-17)
+
+
+### Features
+
+* authenticate Elysia requests and limit or revoke SSE subscriptions ([0eae655](https://github.com/kuma-00/discord-bot-kit/commit/0eae6551634b3c2128335398040a4f14b91575f8))
+* load secret files and dynamic bindings and validate config without writes ([080d6ba](https://github.com/kuma-00/discord-bot-kit/commit/080d6ba3499a170c28fae8e5ac78ad896833a7c0))
+* register commands by scope and add nested help and owner-only buttons ([65f3628](https://github.com/kuma-00/discord-bot-kit/commit/65f36289b57e2d89d00bf6e08d0c3b7cc1a91d13))
+* support legacy HTTP responses and 401 notifications and fix Chromium fetch calls ([57069d6](https://github.com/kuma-00/discord-bot-kit/commit/57069d6d5faf7132b223f4101ae79fff9edc7ddc))
+
 ## [1.6.0](https://github.com/kuma-00/discord-bot-kit/compare/v1.5.0...v1.6.0) (2026-12-16)
 
 
