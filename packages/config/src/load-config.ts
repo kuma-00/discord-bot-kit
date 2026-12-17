@@ -1,4 +1,5 @@
 import { stringify as stringifyYaml } from "yaml";
+import { resolveBindings } from "./bindings.ts";
 import {
     type ConfigFileSnapshot,
     parseYamlSource,
@@ -7,6 +8,7 @@ import {
 } from "./config-file.ts";
 import { ConfigError } from "./errors.ts";
 import { dottedPathKeys, merge, setPath } from "./path.ts";
+import { readSecretFile } from "./secret-file.ts";
 import type { ConfigMigration, LoadConfigOptions } from "./types.ts";
 import { validateConfig } from "./validation.ts";
 
@@ -201,7 +203,10 @@ async function migrateYaml(
 
 /** Loads defaults, YAML, environment values, and overrides in that order. */
 export async function loadConfig<T>(options: LoadConfigOptions<T>): Promise<T> {
-    const bindingPaths = (options.bindings ?? []).map((binding) => ({
+    const bindingPaths = resolveBindings(
+        options,
+        options.environment ?? process.env,
+    ).map((binding) => ({
         binding,
         path: dottedPathKeys(binding.path),
     }));
@@ -270,16 +275,26 @@ export async function loadConfig<T>(options: LoadConfigOptions<T>): Promise<T> {
     const environmentConfig: Record<string, unknown> = {};
     const environment = options.environment ?? process.env;
     for (const { binding, path } of bindingPaths) {
-        const raw = environment[binding.env];
-        if (raw === undefined) continue;
+        let raw = environment[binding.env];
         try {
+            if (binding.secretFile) {
+                const path = environment[`${binding.env}_FILE`];
+                if (path !== undefined) {
+                    if (raw !== undefined) throw new Error();
+                    raw = await readSecretFile(
+                        path,
+                        binding.secretFile === true ? {} : binding.secretFile,
+                    );
+                }
+            }
+            if (raw === undefined) continue;
             setPath(
                 environmentConfig,
                 binding.path,
                 binding.parse?.(raw) ?? raw,
             );
         } catch (error) {
-            if (error instanceof ConfigError) throw error;
+            if (error instanceof ConfigError && !binding.secret) throw error;
             throw new ConfigError(
                 `Unable to parse environment variable ${binding.env}${
                     binding.secret ? " (redacted)" : ""
@@ -317,6 +332,7 @@ export async function loadConfig<T>(options: LoadConfigOptions<T>): Promise<T> {
     if (
         options.file !== undefined &&
         fileSnapshot !== undefined &&
+        !options.readOnly &&
         migrationInfo?.changed &&
         !validation.defaultsApplied
     ) {

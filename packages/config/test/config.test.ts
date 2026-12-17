@@ -19,7 +19,13 @@ import {
     readConfigFileSnapshot,
     writeMigratedConfigFile,
 } from "../src/config-file.ts";
-import { ConfigError, type ConfigSchema, loadConfig } from "../src/index.ts";
+import {
+    ConfigError,
+    type ConfigSchema,
+    loadConfig,
+    readSecretFile,
+    runConfigCheck,
+} from "../src/index.ts";
 import { configSchema, type TestConfig } from "./test-config.ts";
 
 describe("loadConfig", () => {
@@ -835,4 +841,64 @@ describe("loadConfig", () => {
             metadata: { code: "migration-options" },
         });
     });
+});
+
+test("secret file policy, dynamic bindings, conflicts and CLI", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kit-"));
+    try {
+        const file = join(dir, "key");
+        await writeFile(file, "value\n", { mode: 0o600 });
+        expect(await readSecretFile(file)).toBe("value");
+        await expect(readSecretFile(file, { maxBytes: 5 })).rejects.toThrow();
+        await expect(
+            readSecretFile(dir, { requireMode0600: false }),
+        ).rejects.toThrow();
+        await symlink(file, `${file}.link`);
+        await expect(readSecretFile(`${file}.link`)).rejects.toThrow();
+        await chmod(file, 0o644);
+        await expect(readSecretFile(file)).rejects.toThrow();
+        const options = {
+            schema: configSchema,
+            defaults: { port: 1, nested: { value: "a" } },
+            dynamicBindings: () => [
+                {
+                    env: "KEY",
+                    path: "token",
+                    secretFile: { requireMode0600: false },
+                },
+            ],
+        };
+        expect(
+            (await loadConfig({ ...options, environment: { KEY_FILE: file } }))
+                .token,
+        ).toBe("value");
+        await expect(
+            loadConfig({
+                ...options,
+                environment: { KEY_FILE: file, KEY: "other" },
+            }),
+        ).rejects.toThrow("redacted");
+        const yaml = join(dir, "app.yaml");
+        await writeFile(yaml, "token: abc\n");
+        expect(
+            await runConfigCheck(
+                { schema: configSchema, defaults: options.defaults },
+                [yaml],
+            ),
+        ).toBe(0);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
+test("dynamic binding failures never echo environment values", async () => {
+    await expect(
+        loadConfig({
+            schema: configSchema,
+            environment: { TOKEN: "private" },
+            dynamicBindings: (env) => {
+                throw new Error(env.TOKEN);
+            },
+        }),
+    ).rejects.toThrow("Unable to resolve environment bindings");
 });
