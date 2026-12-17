@@ -30,6 +30,25 @@ bun run jsr:dry-run
 
 `jsr:dry-run`は公開検証だけを実行し、JSRへパッケージを公開しません。
 
+## AEL で設計を確認する
+
+[設計文書](docs/architecture.md)と[依存境界](docs/package-boundaries.md)をもとに、
+[パッケージの責務](.ael/system.k)と[主要操作・回帰テスト](.ael/operations.k)を管理します。
+[AEL CLI](https://github.com/0xff-ai/ael/releases/tag/v0.2.0) 0.2.0 で確認できます。
+
+```sh
+ael map
+ael contract packages/transport/src/http.ts
+bun run check:ael
+ael reconcile
+```
+
+たとえば HTTP クライアントの契約には、禁止依存、fetch の呼び出し規約、対応するテストが表示されます。
+AEL はテストの紐付けと変更を検査します。動作は別途 `bun run test` で確認します。
+PR では AEL を独立したジョブで実行します。既存の `bun run check` や公開処理には CLI は不要です。
+
+依存変更時は [境界の更新手順](docs/package-boundaries.md#AEL-の更新) に従ってください。
+
 ## AI Agent Skill
 
 ライブラリを利用するBunプロジェクトで、パッケージ選択、実装、検証を支援するAgent Skillを提供しています。

@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "invariant.package_edges": {
+      "verifier_files": {
+        "tests/package-boundaries.test.ts": {
+          "content_hash": "2532e6a4477bc9ba0aad2138199d5e8c6b0f14f32cc0a6419cd32e9ba8d0a8a7"
+        }
+      }
+    },
+    "component.tooling": {
+      "verifier_files": {
+        "tests/release.test.ts": {
+          "content_hash": "aa56b841fec0ef1c112ac281bcf1f5d949ccf181a86cb17731bdd3bc4b98a467"
+        }
+      }
+    },
+    "operation.backend::revoke": {
+      "signatures": {
+        "packages::backend::src::sse::SseEventBroker::disconnectScope": {
+          "file": "packages/backend/src/sse.ts",
+          "signature_hash": "51205108d93042e010907c4e9d592e6a777671527c04629d5c4a4152a3d33e48"
+        }
+      },
+      "verifier_symbols": {
+        "packages::backend::test::sse.test::disconnects_stalled_readers_and_revokes_only_the_selected_scope": {
+          "file": "packages/backend/test/sse.test.ts",
+          "body_hash": "ad217e7a3976bd127977cce6a60f6e684043e3a29cfeeb2192d7a93d6c52b1c3"
+        }
+      }
+    },
+    "operation.bot::buttons": {
+      "signatures": {
+        "packages::bot::src::buttons::OwnerButtons::handle": {
+          "file": "packages/bot/src/buttons.ts",
+          "signature_hash": "a085b6c718e0f971078b92de55078baebec1964377da66c310061a366db44f01"
+        }
+      },
+      "verifier_symbols": {
+        "packages::bot::test::controls.test::owner_only_navigation_and_one_shot_confirmation": {
+          "file": "packages/bot/test/controls.test.ts",
+          "body_hash": "f547ef4ebc283035bc768a5093e00a4931f32323233e362dc2d7098e205265f1"
+        }
+      }
+    },
+    "operation.config::secret": {
+      "signatures": {
+        "packages::config::src::secret-file::readSecretFile": {
+          "file": "packages/config/src/secret-file.ts",
+          "signature_hash": "73ecf9defb8d787d815b96b08347072d1848471f4b18a4adc90b232de45b9c0e"
+        }
+      },
+      "verifier_symbols": {
+        "packages::config::test::config.test::secret_file_policy_dynamic_bindings_conflicts_and_cli": {
+          "file": "packages/config/test/config.test.ts",
+          "body_hash": "90e37462e1064fecc719aa2b26a7c85678b307489e7a975c909a8580d27e4c4a"
+        }
+      }
+    },
+    "operation.contracts::event": {
+      "signatures": {
+        "packages::contracts::src::events::parseEventEnvelope": {
+          "file": "packages/contracts/src/events.ts",
+          "signature_hash": "f8f493ea439fbba737e5811b87b050e68eeed88ab724150f68004ebd5a3f38be"
+        }
+      },
+      "verifier_symbols": {
+        "packages::contracts::test::contracts.test::contracts::validates_event_type_version_and_payload": {
+          "file": "packages/contracts/test/contracts.test.ts",
+          "body_hash": "deee5de06e5447ee9de2aaf2b2a2186ee47ac461da179d84528b8132e7ad11da"
+        }
+      }
+    },
+    "operation.elysia::authenticate": {
+      "signatures": {
+        "packages::elysia::src::adapter::createAuthenticatedElysiaApp": {
+          "file": "packages/elysia/src/adapter.ts",
+          "signature_hash": "71c174c0b8f46cf947432d0f7018e50e6a8d96fa190c18e7fa5b66a58e862531"
+        }
+      },
+      "verifier_symbols": {
+        "packages::elysia::test::elysia.test::keeps_auth_local_to_http_and_sse_requests": {
+          "file": "packages/elysia/test/elysia.test.ts",
+          "body_hash": "8393c2dedbd20e935d24afe02e43627748474755328fbd062cebb1a94e5b15c1"
+        }
+      }
+    },
+    "operation.frontend::realtime": {
+      "signatures": {
+        "packages::frontend::src::client::RealtimeController::start": {
+          "file": "packages/frontend/src/client.ts",
+          "signature_hash": "31f5804af2c97477497006e2e86c5491c933e32468d938a22c3b962a4d04dcc4"
+        }
+      },
+      "verifier_symbols": {
+        "packages::frontend::test::frontend.test::realtimecontroller::publishes_terminal_connection_failures_and_clears_them_on_stop": {
+          "file": "packages/frontend/test/frontend.test.ts",
+          "body_hash": "684b7a9150567bfd6a9778f3c20bc05f3c7572f20710006ed4047051894daba5"
+        }
+      }
+    },
+    "operation.registry::generate": {
+      "signatures": {
+        "packages::registry::src::generator::buildStaticRegistryModule": {
+          "file": "packages/registry/src/generator.ts",
+          "signature_hash": "15004aa35ea3879de7f9b97546430e3df520f1cf27766723516e9310e45ebf64"
+        }
+      },
+      "verifier_symbols": {
+        "packages::registry::test::registry.test::static_registry_generator::builds_a_deterministic_readonly_default_export_registry": {
+          "file": "packages/registry/test/registry.test.ts",
+          "body_hash": "69768375cbb933648a5cee35dccc9d078f039303c1377184100be7d4881a2ecb"
+        }
+      }
+    },
+    "operation.svelte::stores": {
+      "signatures": {
+        "packages::svelte::src::adapter::createRealtimeStores": {
+          "file": "packages/svelte/src/adapter.ts",
+          "signature_hash": "73b3c70c7edbddd07cbd19c59b10bfadba30427a3798fa132a521724add1276a"
+        }
+      },
+      "verifier_symbols": {
+        "packages::svelte::test::svelte.test::svelte_adapter::starts_on_first_subscription_and_stops_after_the_last": {
+          "file": "packages/svelte/test/svelte.test.ts",
+          "body_hash": "c9eb180b7d42099eda8d5d6b1dc17d69c801672d6d5806dbb8b0196960fc059a"
+        }
+      }
+    },
+    "operation.tooling::publish_order": {
+      "signatures": {
+        "scripts::release-packages::orderReleasePackages": {
+          "file": "scripts/release-packages.ts",
+          "signature_hash": "5980f656e9d9f131e47135e127f773d901cefbe65b8fd6cd7f3eb12bbb2bc49c"
+        }
+      },
+      "verifier_symbols": {
+        "tests::release.test::release_configuration::publishes_workspace_dependencies_before_their_consumers": {
+          "file": "tests/release.test.ts",
+          "body_hash": "6bb06fa2da13435037d9e7e18ec0589af27dc98177b3cfd4e075ada56bc56913"
+        },
+        "tests::release.test::release_configuration::rejects_invalid_workspace_dependency_graphs": {
+          "file": "tests/release.test.ts",
+          "body_hash": "5989ce271cb47c4821c52e81a8aeca102aed21bc134fefee59b56b34c85609d8"
+        }
+      }
+    },
+    "operation.transport::request": {
+      "signatures": {
+        "packages::transport::src::http::HttpClient::request": {
+          "file": "packages/transport/src/http.ts",
+          "signature_hash": "a88b89bccfc9c10677d077ffa54abc5b913c3ce85962e8449c162fc292353400"
+        }
+      },
+      "verifier_symbols": {
+        "packages::transport::test::transport.test::default_fetch_uses_the_global_receiver_and_injected_fetch_is_called_standalone": {
+          "file": "packages/transport/test/transport.test.ts",
+          "body_hash": "5b6e5989a7e1f6af41f8f48398d8c481be7f5e731df16716ce66f416c5da8532"
+        },
+        "packages::transport::test::transport.test::legacy_normalization_cannot_bypass_the_output_schema": {
+          "file": "packages/transport/test/transport.test.ts",
+          "body_hash": "c7fb154156611c56655889bd767e1978c453b8dfb974bc97b31e37f3caccd612"
+        }
+      }
+    },
+    "operation.voice::connect": {
+      "signatures": {
+        "packages::voice::src::controller::VoiceConnectionController::connect": {
+          "file": "packages/voice/src/controller.ts",
+          "signature_hash": "989470095282d52f0fe6b36ba78e0d7ff32c12f8a54eb00cb41ea077a4e612ef"
+        }
+      },
+      "verifier_symbols": {
+        "packages::voice::test::voice.test::voiceconnectioncontroller::waits_for_ready_and_coalesces_concurrent_connect_calls": {
+          "file": "packages/voice/test/voice.test.ts",
+          "body_hash": "35914722955ab1026e7d6bc1b727d6e5b6a59540877db6db1ad1b4933482bbfb"
+        }
+      }
+    }
+  }
+}

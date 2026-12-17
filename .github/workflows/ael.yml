@@ -1,0 +1,33 @@
+name: AEL
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned AEL CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/0xff-ai/ael/releases/download/v0.2.0/ael-x86_64-unknown-linux-gnu.tar.gz -o ael.tar.gz
+          echo "297e39eb608b076fefc2034f05e9b40861d70a663608e2b874427d4cd12f6d29  ael.tar.gz" | sha256sum -c -
+          tar -xzf ael.tar.gz ael
+      - name: Check architecture and summarize specification changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          AEL_NO_DAEMON: "1"
+        run: |
+          base=$(git merge-base "$BASE_SHA" HEAD)
+          if git cat-file -e "$base:.ael/kcl.mod" 2>/dev/null; then
+            "$RUNNER_TEMP/ael" diff --base "$base" HEAD >> "$GITHUB_STEP_SUMMARY"
+          fi
+          "$RUNNER_TEMP/ael" check --strict --yes --base "$base"

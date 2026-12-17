@@ -10,6 +10,7 @@
     ],
     "scripts": {
         "check": "turbo run check && biome check . && tsc -p tsconfig.json && bun run check:boundaries",
+        "check:ael": "ael --no-daemon check --strict",
         "check:boundaries": "bun test tests/package-boundaries.test.ts",
         "test": "turbo run test && bun test tests",
         "biome:write": "turbo run biome:write && biome check --write .",
