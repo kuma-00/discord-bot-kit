@@ -1160,3 +1160,62 @@ describe("SseSubscription", () => {
         ).toThrow(TypeError);
     });
 });
+
+test("default fetch uses the global receiver and injected fetch is called standalone", async () => {
+    const original = globalThis.fetch;
+    const seen: unknown[] = [];
+    async function strictFetch(this: unknown) {
+        seen.push(this);
+        if (seen.length === 1 && this !== globalThis)
+            throw new TypeError("Illegal invocation");
+        return Response.json({ ok: true, data: { id: "42" } });
+    }
+    try {
+        Object.assign(globalThis, { fetch: strictFetch });
+        for (const options of [{}, { fetch: strictFetch }]) {
+            const client = new HttpClient({
+                baseUrl: "https://example.test",
+                ...options,
+            });
+            expect(
+                (await client.request(route, { params: { id: "42" } })).ok,
+            ).toBe(true);
+        }
+        expect(seen[0]).toBe(globalThis);
+        expect(seen[1]).toBeUndefined();
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+test("validates normalized legacy data and notifies only on 401", async () => {
+    let count = 0;
+    for (const status of [200, 401, 403]) {
+        const client = new HttpClient({
+            baseUrl: "https://example.test",
+            fetch: async () =>
+                status === 200
+                    ? Response.json({ id: "42" })
+                    : new Response("", { status }),
+            normalizeResponse: (data) => ({ ok: true, data }),
+            onUnauthorized: () => {
+                count++;
+                throw new Error();
+            },
+        });
+        expect((await client.request(route, { params: { id: "42" } })).ok).toBe(
+            status === 200,
+        );
+    }
+    expect(count).toBe(1);
+});
+
+test("legacy normalization cannot bypass the output schema", async () => {
+    const client = new HttpClient({
+        baseUrl: "https://example.test",
+        fetch: async () => Response.json({ id: 123 }),
+        normalizeResponse: (data) => ({ ok: true, data }),
+    });
+    const result = await client.request(route, { params: { id: "42" } });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("invalid-response");
+});
